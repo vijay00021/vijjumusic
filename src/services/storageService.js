@@ -4,11 +4,7 @@ const SIGNED_URL_TTL_SECONDS = 3600 // 1 hour
 const REFRESH_MARGIN_MS = 120 * 1000 // Refresh 2 minutes before expiry
 const signedUrlCache = new Map()
 
-/**
- * Generates or returns a cached short-lived signed URL for a private Storage object.
- * Never persists signed URLs to PostgreSQL.
- */
-export async function getSignedStorageUrl(
+export async function getSignedStorageUrlWithMeta(
   bucket,
   path,
   { forceRefresh = false } = {},
@@ -23,7 +19,7 @@ export async function getSignedStorageUrl(
     cached &&
     cached.expiresAt - Date.now() > REFRESH_MARGIN_MS
   ) {
-    return cached.url
+    return { url: cached.url, expiresAt: cached.expiresAt }
   }
 
   const { data, error } = await supabase.storage
@@ -36,12 +32,28 @@ export async function getSignedStorageUrl(
     )
   }
 
+  const expiresAt = Date.now() + SIGNED_URL_TTL_SECONDS * 1000
   signedUrlCache.set(cacheKey, {
     url: data.signedUrl,
-    expiresAt: Date.now() + SIGNED_URL_TTL_SECONDS * 1000,
+    expiresAt,
   })
 
-  return data.signedUrl
+  return { url: data.signedUrl, expiresAt }
+}
+
+/**
+ * Generates or returns a cached short-lived signed URL for a private Storage object.
+ * Never persists signed URLs to PostgreSQL.
+ */
+export async function getSignedStorageUrl(
+  bucket,
+  path,
+  { forceRefresh = false } = {},
+) {
+  const result = await getSignedStorageUrlWithMeta(bucket, path, {
+    forceRefresh,
+  })
+  return result?.url || null
 }
 
 /**

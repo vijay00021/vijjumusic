@@ -7,6 +7,7 @@ export default function ProtectedRoute({ children }) {
   const location = useLocation()
   const isInitialized = useAuthStore((s) => s.isInitialized)
   const user = useAuthStore((s) => s.user)
+  const isRecoveryFlow = useAuthStore((s) => s.isRecoveryFlow)
 
   if (!isInitialized) {
     return (
@@ -17,6 +18,11 @@ export default function ProtectedRoute({ children }) {
         </div>
       </div>
     )
+  }
+
+  // Redirect recovery links that landed on `/` or another protected route
+  if (isRecoveryFlow) {
+    return <Navigate to="/reset-password" replace />
   }
 
   // Always enforce authentication in production or whenever Supabase is configured

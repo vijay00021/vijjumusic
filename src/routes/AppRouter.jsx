@@ -5,6 +5,7 @@ import ProtectedRoute from '../components/common/ProtectedRoute'
 import AppLayout from '../components/layout/AppLayout'
 import HomePage from '../pages/HomePage'
 import LoginPage from '../pages/LoginPage'
+import ResetPasswordPage from '../pages/ResetPasswordPage'
 
 const AlbumsPage = lazy(() => import('../pages/AlbumsPage'))
 const ArtistsPage = lazy(() => import('../pages/ArtistsPage'))
@@ -32,6 +33,7 @@ export default function AppRouter() {
     <Suspense fallback={<PageFallback />}>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
 
         <Route
           path="/now-playing"

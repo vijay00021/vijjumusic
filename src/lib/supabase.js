@@ -15,14 +15,15 @@ export const isSupabaseConfigured = hasValidUrl && hasValidKey
 
 /**
  * Shared Supabase browser client.
- * Null until VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY (or VITE_SUPABASE_PUBLISHABLE_KEY) are set.
+ * detectSessionInUrl is enabled so Supabase handles PASSWORD_RECOVERY hash tokens
+ * and PKCE ?code= exchanges automatically.
  */
 export const supabase = isSupabaseConfigured
   ? createClient(supabaseUrl, supabaseAnonKey, {
       auth: {
         persistSession: true,
         autoRefreshToken: true,
-        detectSessionInUrl: false,
+        detectSessionInUrl: true,
       },
     })
   : null

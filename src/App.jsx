@@ -15,6 +15,7 @@ import { useOfflineStore } from './store/useOfflineStore'
 function RootEffects() {
   const initializeAuth = useAuthStore((s) => s.initialize)
   const user = useAuthStore((s) => s.user)
+  const isRecoveryFlow = useAuthStore((s) => s.isRecoveryFlow)
   const loadCloudLibrary = useLibraryStore((s) => s.loadCloudLibrary)
   const resetLibrary = useLibraryStore((s) => s.resetLibrary)
   const loadOfflineIndex = useOfflineStore((s) => s.loadOfflineIndex)
@@ -32,15 +33,16 @@ function RootEffects() {
   }, [initializeAuth])
 
   useEffect(() => {
-    if (user?.id) {
+    if (user?.id && !isRecoveryFlow) {
       loadCloudLibrary(user.id)
       loadOfflineIndex(user.id)
-    } else {
+    } else if (!user?.id) {
       resetLibrary()
       resetOfflineMemory()
     }
   }, [
     user?.id,
+    isRecoveryFlow,
     loadCloudLibrary,
     resetLibrary,
     loadOfflineIndex,

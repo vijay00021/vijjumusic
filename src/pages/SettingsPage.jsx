@@ -1,12 +1,17 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
+  AlertCircle,
   Check,
   CheckCircle2,
   Download,
   DownloadCloud,
+  Eye,
+  EyeOff,
   HardDrive,
+  KeyRound,
   Keyboard,
+  Loader2,
   LogIn,
   LogOut,
   Palette,
@@ -37,6 +42,8 @@ const SHORTCUTS = [
   ['Q', 'Toggle Playback Queue'],
 ]
 
+const MIN_PASSWORD_LENGTH = 8
+
 function isIOSChrome() {
   if (typeof navigator === 'undefined') return false
   return isIOSDevice() && /CriOS/i.test(navigator.userAgent)
@@ -48,6 +55,7 @@ export default function SettingsPage() {
   const profile = useAuthStore((s) => s.profile)
   const signOut = useAuthStore((s) => s.signOut)
   const updateProfile = useAuthStore((s) => s.updateProfile)
+  const changePassword = useAuthStore((s) => s.changePassword)
 
   const songs = useLibraryStore((s) => s.songs)
   const offlineSongIds = useOfflineStore((s) => s.offlineSongIds)
@@ -66,6 +74,17 @@ export default function SettingsPage() {
     profile?.display_name || user?.email?.split('@')[0] || 'Owner',
   )
   const [savedNotice, setSavedNotice] = useState('')
+
+  // Change password state
+  const [currentPassword, setCurrentPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [showCurrentPw, setShowCurrentPw] = useState(false)
+  const [showNewPw, setShowNewPw] = useState(false)
+  const [showConfirmPw, setShowConfirmPw] = useState(false)
+  const [pwLoading, setPwLoading] = useState(false)
+  const [pwError, setPwError] = useState('')
+  const [pwSuccess, setPwSuccess] = useState('')
 
   const totalBytes = songs.reduce((sum, s) => sum + (s.fileSize || 0), 0)
   const freeTierLimit = 1024 ** 3 // 1 GB
@@ -92,6 +111,49 @@ export default function SettingsPage() {
     }
   }
 
+  const handleChangePassword = async (e) => {
+    e.preventDefault()
+    setPwError('')
+    setPwSuccess('')
+
+    if (!currentPassword) {
+      setPwError('Please enter your current password.')
+      return
+    }
+    if (newPassword.length < MIN_PASSWORD_LENGTH) {
+      setPwError(
+        `New password must be at least ${MIN_PASSWORD_LENGTH} characters long.`,
+      )
+      return
+    }
+    if (newPassword !== confirmPassword) {
+      setPwError('New password and confirmation do not match.')
+      return
+    }
+    if (newPassword === currentPassword) {
+      setPwError('New password must be different from your current password.')
+      return
+    }
+
+    setPwLoading(true)
+    const res = await changePassword({ currentPassword, newPassword })
+    setPwLoading(false)
+
+    if (res.error) {
+      setPwError(res.error)
+      return
+    }
+
+    setCurrentPassword('')
+    setNewPassword('')
+    setConfirmPassword('')
+    setPwSuccess(
+      res.revokedOthers
+        ? 'Password updated. Other devices’ refresh-token sessions were revoked (any existing short-lived access tokens remain valid until expiry).'
+        : 'Password updated successfully.',
+    )
+  }
+
   const handleSignOut = async () => {
     await signOut()
     navigate('/login', { replace: true })
@@ -109,25 +171,23 @@ export default function SettingsPage() {
         </p>
       </div>
 
-      {/* Account Card */}
-      <section className="space-y-4 rounded-2xl border border-zinc-800/80 bg-zinc-900/50 p-5">
+      {/* Account & Security Card */}
+      <section className="space-y-5 rounded-2xl border border-zinc-800/80 bg-zinc-900/50 p-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400">
               <ShieldCheck className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-sm font-semibold text-white">
+              <h3 className="text-sm font-semibold text-white">
+                Account &amp; Security
+              </h3>
+              <p className="text-xs text-zinc-400">
                 {user
                   ? user.email
                   : isSupabaseConfigured
                     ? 'Not signed in'
                     : 'Sample UI Preview Mode'}
-              </p>
-              <p className="text-xs text-zinc-400">
-                {user
-                  ? 'Authenticated private Supabase session'
-                  : 'Configure .env and sign in to access private cloud storage'}
               </p>
             </div>
           </div>
@@ -153,28 +213,185 @@ export default function SettingsPage() {
         </div>
 
         {user && (
-          <form
-            onSubmit={handleSaveName}
-            className="flex flex-wrap items-center gap-2.5 border-t border-zinc-800/80 pt-4"
-          >
-            <input
-              type="text"
-              value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
-              placeholder="Display name"
-              className="w-56 rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-white outline-none focus:border-emerald-500/60"
-            />
-            <button
-              type="submit"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-400 px-3.5 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-emerald-300"
+          <>
+            <form
+              onSubmit={handleSaveName}
+              className="flex flex-wrap items-center gap-2.5 border-t border-zinc-800/80 pt-4"
             >
-              <Check className="h-3.5 w-3.5" />
-              Save Name
-            </button>
-            {savedNotice && (
-              <span className="text-xs text-emerald-400">{savedNotice}</span>
-            )}
-          </form>
+              <input
+                type="text"
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+                placeholder="Display name"
+                className="w-56 rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-white outline-none focus:border-emerald-500/60"
+              />
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-400 px-3.5 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-emerald-300"
+              >
+                <Check className="h-3.5 w-3.5" />
+                Save Name
+              </button>
+              {savedNotice && (
+                <span className="text-xs text-emerald-400">{savedNotice}</span>
+              )}
+            </form>
+
+            {/* Change Password Sub-Section */}
+            <form
+              onSubmit={handleChangePassword}
+              className="space-y-3 border-t border-zinc-800/80 pt-4"
+            >
+              <div className="flex items-center gap-2">
+                <KeyRound className="h-4 w-4 text-emerald-400" />
+                <h4 className="text-xs font-semibold tracking-wider text-zinc-300 uppercase">
+                  Change Password
+                </h4>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div>
+                  <label
+                    htmlFor="current-password"
+                    className="mb-1 block text-[11px] text-zinc-400"
+                  >
+                    Current Password
+                  </label>
+                  <div className="relative">
+                    <input
+                      id="current-password"
+                      type={showCurrentPw ? 'text' : 'password'}
+                      required
+                      autoComplete="current-password"
+                      value={currentPassword}
+                      onChange={(e) => setCurrentPassword(e.target.value)}
+                      placeholder="Current password"
+                      className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 pr-9 text-xs text-white outline-none focus:border-emerald-500/60"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowCurrentPw((v) => !v)}
+                      aria-label={
+                        showCurrentPw
+                          ? 'Hide current password'
+                          : 'Show current password'
+                      }
+                      className="absolute inset-y-0 right-0 flex items-center px-2.5 text-zinc-400 hover:text-zinc-200"
+                    >
+                      {showCurrentPw ? (
+                        <EyeOff className="h-3.5 w-3.5" />
+                      ) : (
+                        <Eye className="h-3.5 w-3.5" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="new-password"
+                    className="mb-1 block text-[11px] text-zinc-400"
+                  >
+                    New Password (min 8 chars)
+                  </label>
+                  <div className="relative">
+                    <input
+                      id="new-password"
+                      type={showNewPw ? 'text' : 'password'}
+                      required
+                      minLength={MIN_PASSWORD_LENGTH}
+                      autoComplete="new-password"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder="Min 8 characters"
+                      className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 pr-9 text-xs text-white outline-none focus:border-emerald-500/60"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowNewPw((v) => !v)}
+                      aria-label={
+                        showNewPw ? 'Hide new password' : 'Show new password'
+                      }
+                      className="absolute inset-y-0 right-0 flex items-center px-2.5 text-zinc-400 hover:text-zinc-200"
+                    >
+                      {showNewPw ? (
+                        <EyeOff className="h-3.5 w-3.5" />
+                      ) : (
+                        <Eye className="h-3.5 w-3.5" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="confirm-password"
+                    className="mb-1 block text-[11px] text-zinc-400"
+                  >
+                    Confirm New Password
+                  </label>
+                  <div className="relative">
+                    <input
+                      id="confirm-password"
+                      type={showConfirmPw ? 'text' : 'password'}
+                      required
+                      minLength={MIN_PASSWORD_LENGTH}
+                      autoComplete="new-password"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder="Confirm password"
+                      className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 pr-9 text-xs text-white outline-none focus:border-emerald-500/60"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirmPw((v) => !v)}
+                      aria-label={
+                        showConfirmPw
+                          ? 'Hide confirm password'
+                          : 'Show confirm password'
+                      }
+                      className="absolute inset-y-0 right-0 flex items-center px-2.5 text-zinc-400 hover:text-zinc-200"
+                    >
+                      {showConfirmPw ? (
+                        <EyeOff className="h-3.5 w-3.5" />
+                      ) : (
+                        <Eye className="h-3.5 w-3.5" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {pwError && (
+                <div className="flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-400" />
+                  <span>{pwError}</span>
+                </div>
+              )}
+
+              {pwSuccess && (
+                <div className="flex items-start gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-200">
+                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                  <span>{pwSuccess}</span>
+                </div>
+              )}
+
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-[11px] text-zinc-500">
+                  Verifies current password before updating and revokes other
+                  sessions&apos; refresh tokens.
+                </span>
+                <button
+                  type="submit"
+                  disabled={pwLoading}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-emerald-400 px-4 py-2 text-xs font-semibold text-zinc-950 hover:bg-emerald-300 disabled:opacity-50"
+                >
+                  {pwLoading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  Update Password
+                </button>
+              </div>
+            </form>
+          </>
         )}
       </section>
 
